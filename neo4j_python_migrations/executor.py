@@ -53,7 +53,7 @@ class Executor:
         """
         Retrieves all pending migrations, verify and applies them.
 
-        :param on_apply: callback that is called when each migration is applied.
+        :param on_apply: callback that is called after each migration is applied.
         :raises ValueError: if errors were found during migration verification.
         """
         analyzing_result = self.analyze()
@@ -76,10 +76,12 @@ class Executor:
                     migration.apply(tx)
                     duration = time.monotonic() - start_time
 
-                    if on_apply:
-                        on_apply(migration)  # noqa: WPS220
-
                 self.dao.add_migration(migration, duration)
+
+            # Fire the callback only after the transaction has committed and its record is
+            # written, so a callback firing means the migration is actually applied.
+            if on_apply:
+                on_apply(migration)
 
     def analyze(self) -> analyzer.AnalyzingResult:
         """
